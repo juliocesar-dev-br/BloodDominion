@@ -4,6 +4,7 @@ using UnityEngine;
 public class NpcEngine : MonoBehaviour
 {
     private Rigidbody rb;
+    private ObstacleAvoidance obstacleAvoidance;
     [SerializeField] private Transform targetPoint;
     private Vector3 targetPosition;
     public bool HasDestination {get; private set;}
@@ -24,13 +25,10 @@ public class NpcEngine : MonoBehaviour
     [Min(0.1f)]
     [SerializeField] private float rotationSpeed = 360.00f;
 
-
-
     void Awake()
     {
-       
         rb = GetComponent<Rigidbody>();
-        
+        obstacleAvoidance = GetComponent<ObstacleAvoidance>();
     }
 
     void OnValidate()
@@ -49,11 +47,11 @@ public class NpcEngine : MonoBehaviour
         }
     }
 
-
     private Vector3 CalculateVelocity()
     {
         Vector3 desiredVelocity;
         Vector3 toTarget;
+        Vector3 avoidance;
 
 
         if(!HasDestination)
@@ -63,12 +61,14 @@ public class NpcEngine : MonoBehaviour
         
         toTarget = targetPosition - rb.position;
         toTarget.y = 0f;
+
+
         float horizontalDistance = Mathf.Sqrt((toTarget.x * toTarget.x) + (toTarget.z * toTarget.z)); // Magnitude(Teorema de Pitogoras)
         
         if(horizontalDistance <= stoppingDistance)
         {
             Stop();
-            desiredVelocity = Vector3.zero;
+            return Vector3.zero;
         } 
         else if(horizontalDistance <= decelerationRadius)
         {
@@ -79,6 +79,14 @@ public class NpcEngine : MonoBehaviour
             desiredVelocity = new Vector3(toTarget.x / horizontalDistance, toTarget.y / horizontalDistance, toTarget.z / horizontalDistance) * maxSpeed; // Normalização
         }
 
+
+        if(obstacleAvoidance != null)
+        {
+            avoidance = obstacleAvoidance.RedirectNpc(desiredVelocity.normalized,horizontalDistance);
+            desiredVelocity = desiredVelocity + avoidance;
+        }
+
+        desiredVelocity = Vector3.ClampMagnitude(desiredVelocity,maxSpeed);
         return desiredVelocity;
     }
 
@@ -126,13 +134,13 @@ public class NpcEngine : MonoBehaviour
         if(HasDestination)
         {
             Gizmos.color = Color.violet;
-            Gizmos.DrawLine(transform.position,targetPoint.position);
+            Gizmos.DrawLine(transform.position,targetPosition);
 
             Gizmos.color = new Color(1.5f, 0f, 0f, 0.2f);
-            Gizmos.DrawSphere(targetPoint.position, decelerationRadius);
+            Gizmos.DrawSphere(targetPosition, decelerationRadius);
 
             Gizmos.color = Color.green;
-            Gizmos.DrawWireSphere(targetPoint.position,stoppingDistance);
+            Gizmos.DrawWireSphere(targetPosition,stoppingDistance);
         }
         
     }
